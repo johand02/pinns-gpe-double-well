@@ -1,0 +1,50 @@
+# === Configuración y Seguridad (Variables de entorno) ===
+.env
+.env.local
+.env.*
+*.pem
+*.key
+config.json
+credentials.json
+
+# === Entornos Virtuales y Dependencias ===
+.venv/
+venv/
+env/
+ENV/
+bin/
+lib/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# === Archivos del Manuscrito (Ignorar carpeta completa) ===
+paper/
+
+# === Datos Locales Pesados y Binarios ===
+data/*.npy
+data/*.csv
+data/*.dat
+data/*.mat
+
+# === Caché y Temporales del Sistema ===
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints
+.DS_Store
+Thumbs.db

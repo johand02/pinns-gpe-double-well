@@ -39,8 +39,13 @@ ax.legend(fontsize=10, loc="upper left", frameon=True)
 ax.grid(True, ls=":", alpha=0.4)
 
 plt.tight_layout()
-fig2_path = os.path.join(fig_dir, "fig2.png")
+fig2_path = os.path.join(fig_dir, "fig3.png")
 plt.savefig(fig2_path, dpi=300)
+# Guardar también versión vectorial EPS para el editor
+eps_dir = fig_dir.replace("figures", "figures_eps")
+os.makedirs(eps_dir, exist_ok=True)
+eps_out = os.path.join(eps_dir, "fig3.eps")
+plt.savefig(eps_out, format="eps")
 print(f"Corrected: {fig2_path}")
 
 # --- RE-DISEÑO EDITORIAL FIGURA 3: Z(g) ---
@@ -57,8 +62,13 @@ ax.grid(True, ls=":", alpha=0.4)
 ax.set_ylim(-1.1, 1.1)
 
 plt.tight_layout()
-fig3_path = os.path.join(fig_dir, "fig3.png")
+fig3_path = os.path.join(fig_dir, "fig4.png")
 plt.savefig(fig3_path, dpi=300)
+# Guardar también versión vectorial EPS para el editor
+eps_dir = fig_dir.replace("figures", "figures_eps")
+os.makedirs(eps_dir, exist_ok=True)
+eps_out = os.path.join(eps_dir, "fig4.eps")
+plt.savefig(eps_out, format="eps")
 print(f"Corrected: {fig3_path}")
 
 # Imprimir nueva tabla de validación cruzada limpia

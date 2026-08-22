@@ -6,8 +6,8 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Device unificado para PINN: {DEVICE}")
 
 # Parámetros físicos y de grilla consistentes con el paper
-X_MIN, X_MAX = -4.2, 4.2; N_POINTS = 300
-ADAM_E, LBFGS_E = 1500, 1000
+X_MIN, X_MAX = -4.2, 4.2; N_POINTS = 500
+ADAM_E, LBFGS_E = 1500, 1500
 W_RES, W_NORM = 1.0, 250.0
 
 VB = 12.0
@@ -96,22 +96,37 @@ def psi_dense(model):
     x = torch.linspace(X_MIN,X_MAX,1000,device=DEVICE).view(-1,1)
     with torch.no_grad(): return model(x).cpu().numpy().flatten()
 
-def train_state(g, mu_init, seed, w_sym):
+def train_state(g, mu_init, seed, w_sym, log_history=True):
     torch.manual_seed(seed); np.random.seed(seed)
     # Se añade 'g' para inicializar la arquitectura de red condicional
     model = PINN(mu_init, g).to(DEVICE)
     x_col = torch.linspace(X_MIN,X_MAX,N_POINTS,device=DEVICE).view(-1,1)
+    history = []
+
+    def _log(epoch):
+        L, lr, ln, ls = loss_fn(model, x_col, g, w_sym)
+        history.append((float(epoch), L.item(), lr.item(), ln.item(), ls.item()))
+
     opt = optim.Adam([{'params':model.net.parameters(),'lr':1e-3},{'params':[model.E],'lr':1e-3}])
-    for _ in range(ADAM_E):
+    for e in range(ADAM_E):
         opt.zero_grad(); L,*_ = loss_fn(model,x_col,g,w_sym); L.backward(); opt.step()
+        if log_history and (e % 25 == 0 or e == ADAM_E - 1):
+            _log(e)
     opt2 = optim.LBFGS(model.parameters(),lr=1.0,max_iter=LBFGS_E,max_eval=LBFGS_E*2,history_size=100,line_search_fn="strong_wolfe")
+    n_eval = [0]
     def closure():
-        opt2.zero_grad(); L,*_ = loss_fn(model,x_col,g,w_sym); L.backward(); return L
+        opt2.zero_grad(); L,*_ = loss_fn(model,x_col,g,w_sym); L.backward()
+        n_eval[0] += 1
+        if log_history and (n_eval[0] % 25 == 0 or n_eval[0] == LBFGS_E):
+            _log(ADAM_E + n_eval[0])
+        return L
     opt2.step(closure)
+    if log_history:
+        _log(ADAM_E + LBFGS_E)
     _, l_res, *_ = loss_fn(model,x_col,g,w_sym=0.0)
     mu_post = compute_mu_posthoc(model, x_col, g)
     psi_arr = psi_dense(model); Z = compute_Z(psi_arr)
-    return model.E.item(), mu_post, Z, l_res.item(), psi_arr
+    return model.E.item(), mu_post, Z, l_res.item(), psi_arr, history
 
 t0 = time.time()
 results = []
@@ -125,9 +140,9 @@ for g in G_VALUES:
         mu_init = E_GUESS*(1.0 + r*0.05)
         seed = 42 + r*13
         t1 = time.time()
-        mu_trained, mu_post, Z, l_res, psi_arr = train_state(g, mu_init, seed, w_sym)
+        mu_trained, mu_post, Z, l_res, psi_arr, hist = train_state(g, mu_init, seed, w_sym)
         elapsed = time.time()-t1
-        restarts.append((mu_post, Z, l_res, psi_arr))
+        restarts.append((mu_post, Z, l_res, psi_arr, hist))
         print(f"  restart {r}: mu_post={mu_post:.4f} Z={Z:+.4f} L_res={l_res:.4e} ({elapsed:.0f}s)", flush=True)
 
     if g < 0:
@@ -139,6 +154,8 @@ for g in G_VALUES:
 
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
     np.save(os.path.join(data_dir, f"pinn_psi_g{g}.npy"), best[3])
+    hist_arr = np.array(best[4], dtype=float)
+    np.save(os.path.join(data_dir, f"loss_history_g{g}.npy"), hist_arr)
 
 output_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pinn_hybrid_results.csv")
 os.makedirs(os.path.dirname(output_file), exist_ok=True)
